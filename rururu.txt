@@ -1,0 +1,84 @@
+from flask import Flask, render_template_string
+from flask_socketio import SocketIO, send
+
+# Initialize Flask and SocketIO
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'mysecretkey'
+socketio = SocketIO(app, cors_allowed_origins="*")
+
+# The HTML and JavaScript code embedded directly as a string
+HTML_TEMPLATE = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All-in-One Chat Room</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; padding-top: 50px; }
+        #chat-container { width: 400px; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        #messages { height: 350px; overflow-y: auto; border: 1px solid #e4e6eb; padding: 10px; margin-bottom: 15px; border-radius: 8px; background: #f9f9f9; }
+        .message { margin-bottom: 10px; padding: 8px 12px; border-radius: 15px; background: #e4e6eb; width: fit-content; max-width: 80%; word-break: break-word; }
+        #input-area { display: flex; gap: 10px; }
+        #myMessage { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 20px; outline: none; }
+        #sendBtn { padding: 10px 20px; background: #0084ff; color: white; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        #sendBtn:hover { background: #0068cc; }
+    </style>
+</head>
+<body>
+
+    <div id="chat-container">
+        <h3 style="text-align: center; margin-top: 0; color: #333;">Single-File Chat Box</h3>
+        <div id="messages"></div>
+        
+        <div id="input-area">
+            <input type="text" id="myMessage" placeholder="Type a message..." autocomplete="off">
+            <button id="sendBtn">Send</button>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        const socket = io();
+
+        // Receive message from server
+        socket.on('message', function(msg) {
+            const messagesDiv = document.getElementById('messages');
+            const newMessage = document.createElement('div');
+            newMessage.className = 'message';
+            newMessage.innerText = msg;
+            messagesDiv.appendChild(newMessage);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight; // Auto-scroll
+        });
+
+        // Send message to server
+        function sendMessage() {
+            const input = document.getElementById('myMessage');
+            if (input.value.trim() !== '') {
+                socket.send(input.value);
+                input.value = '';
+            }
+        }
+
+        document.getElementById('sendBtn').onclick = sendMessage;
+        document.getElementById('myMessage').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
+"""
+
+@app.route('/')
+def index():
+    # Serve the HTML string directly
+    return render_template_string(HTML_TEMPLATE)
+
+@socketio.on('message')
+def handle_message(msg):
+    print(f"Broadcasted: {msg}")
+    send(msg, broadcast=True)
+
+if __name__ == '__main__':
+    # Run server locally on port 5000
+    socketio.run(app, debug=True, host='0.0.0.0', port=5000)
